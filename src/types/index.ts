@@ -11,7 +11,10 @@ export interface X402PaymentRequirement {
   amount: bigint;
   tokenAddress: string;
   nonce: string;
-  /** Unix epoch timestamp (seconds) after which the requirement is no longer valid. */
+  /**
+   * Unix epoch timestamp (seconds) after which the requirement is no longer valid.
+   * Consumers should reject requirements where `expiry <= now`.
+   */
   expiry: number;
 }
 
