@@ -11,6 +11,7 @@ export interface X402PaymentRequirement {
   amount: bigint;
   tokenAddress: string;
   nonce: string;
+  /** Unix epoch timestamp (seconds) after which the requirement is no longer valid. */
   expiry: number;
 }
 
@@ -39,3 +40,14 @@ export interface ExecutionRecord {
   payloadDigest: string;
   receipt?: X402Receipt;
 }
+
+// Compile-time assertions guarding protocol-critical field types.
+type Assert<T extends true> = T;
+type IsExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+
+// Expiry must remain a numeric timestamp so downstream window checks stay sound.
+type _ExpiryIsNumber = Assert<IsExact<X402PaymentRequirement["expiry"], number>>;
+// Receipts must carry a bigint amount to avoid precision loss on large settlements.
+type _ReceiptAmountIsBigint = Assert<IsExact<X402Receipt["amount"], bigint>>;
+// blockNumber is optional until the receipt is mined/settled.
+type _ReceiptBlockNumberOptional = Assert<IsExact<X402Receipt["blockNumber"], number | undefined>>;
