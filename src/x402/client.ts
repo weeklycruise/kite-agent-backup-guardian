@@ -30,7 +30,12 @@ export class X402PaymentHandler {
     };
 
     for (const part of parts) {
-      const [key, val] = part.split("=").map((v) => v.trim().replace(/^"|"$/g, ""));
+      const eqIndex = part.indexOf("=");
+      if (eqIndex <= 0) {
+        throw new Error(`Invalid x402 challenge: malformed parameter "${part}"`);
+      }
+      const key = part.slice(0, eqIndex).trim();
+      const val = part.slice(eqIndex + 1).trim().replace(/^"|"$/g, "");
       if (key === "payee") result.payee = val;
       if (key === "amount") {
         if (!val || !/^\d+$/.test(val)) {
@@ -42,7 +47,7 @@ export class X402PaymentHandler {
       if (key === "nonce") result.nonce = val;
       if (key === "expiry") {
         const parsedExpiry = parseInt(val, 10);
-        if (!Number.isFinite(parsedExpiry)) {
+        if (!val || !/^\d+$/.test(val) || !Number.isFinite(parsedExpiry) || parsedExpiry <= 0) {
           throw new Error(`Invalid x402 challenge: malformed expiry "${val}"`);
         }
         result.expiry = parsedExpiry;
@@ -56,6 +61,19 @@ export class X402PaymentHandler {
    * Generates a signed cryptographic receipt satisfying the x402 challenge
    */
   public generateReceipt(req: X402PaymentRequirement): X402Receipt {
+    if (!req || typeof req !== "object") {
+      throw new Error("Invalid x402 requirement: missing requirement object");
+    }
+    if (typeof req.payee !== "string" || req.payee.trim().length === 0) {
+      throw new Error("Invalid x402 requirement: missing payee");
+    }
+    if (typeof req.amount !== "bigint" || req.amount < 0n) {
+      throw new Error("Invalid x402 requirement: malformed amount");
+    }
+    if (typeof req.nonce !== "string" || req.nonce.trim().length === 0) {
+      throw new Error("Invalid x402 requirement: missing nonce");
+    }
+
     const receiptId = `rcpt_${crypto.randomBytes(12).toString("hex")}`;
     const timestamp = Date.now();
     const digestPayload = `${receiptId}:${this.accountAddress}:${req.payee}:${req.amount}:${req.nonce}:${timestamp}`;
@@ -79,8 +97,11 @@ export class X402PaymentHandler {
     if (!req.payee || !receipt.payee) return false;
     if (receipt.payee.toLowerCase() !== req.payee.toLowerCase()) return false;
     if (typeof receipt.amount !== "bigint" || typeof req.amount !== "bigint") return false;
+    if (receipt.amount < 0n || req.amount < 0n) return false;
     if (receipt.amount < req.amount) return false;
-    if (!Number.isFinite(req.expiry) || Date.now() > req.expiry) return false;
-    return Boolean(receipt.signature && receipt.signature.length > 0);
+    if (!Number.isFinite(req.expiry) || req.expiry <= 0 || Date.now() > req.expiry) return false;
+    if (!Number.isFinite(receipt.timestamp) || receipt.timestamp <= 0) return false;
+    if (typeof receipt.signature !== "string" || !/^[0-9a-f]{64}$/i.test(receipt.signature)) return false;
+    return true;
   }
 }
