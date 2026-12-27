@@ -12,6 +12,19 @@ export class AgentBackupGuardian {
   private readonly paymentHandler: X402PaymentHandler;
 
   constructor(config: AgentConfig, privateKey: string) {
+    if (!config || typeof config !== "object") {
+      throw new Error("[AgentBackupGuardian] config is required");
+    }
+    if (typeof config.agentId !== "string" || config.agentId.trim().length === 0) {
+      throw new Error("[AgentBackupGuardian] config.agentId must be a non-empty string");
+    }
+    if (typeof config.accountAddress !== "string" || config.accountAddress.trim().length === 0) {
+      throw new Error("[AgentBackupGuardian] config.accountAddress must be a non-empty string");
+    }
+    if (typeof privateKey !== "string" || privateKey.trim().length === 0) {
+      throw new Error("[AgentBackupGuardian] privateKey must be a non-empty string");
+    }
+
     this.config = config;
     this.paymentHandler = new X402PaymentHandler(privateKey, config.accountAddress);
   }
@@ -21,8 +34,23 @@ export class AgentBackupGuardian {
   }
 
   public processOperation(payload: Record<string, unknown>, receipt?: X402Receipt): ExecutionRecord {
+    if (payload === null || typeof payload !== "object" || Array.isArray(payload)) {
+      throw new Error("[AgentBackupGuardian] payload must be a plain object");
+    }
+
+    let payloadStr: string;
+    try {
+      payloadStr = JSON.stringify(payload);
+    } catch (err) {
+      throw new Error(
+        `[AgentBackupGuardian] payload is not serializable: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+    if (typeof payloadStr !== "string") {
+      throw new Error("[AgentBackupGuardian] payload could not be serialized to JSON");
+    }
+
     const id = `op_${crypto.randomBytes(8).toString("hex")}`;
-    const payloadStr = JSON.stringify(payload);
     const digest = crypto.createHash("sha256").update(payloadStr).digest("hex");
 
     const record: ExecutionRecord = {
@@ -38,6 +66,9 @@ export class AgentBackupGuardian {
   }
 
   public getRecord(id: string): ExecutionRecord | undefined {
+    if (typeof id !== "string" || id.trim().length === 0) {
+      return undefined;
+    }
     return this.records.get(id);
   }
 
