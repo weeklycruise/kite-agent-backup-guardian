@@ -94,7 +94,17 @@ type IsExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 
 // Expiry must remain a numeric timestamp so downstream window checks stay sound.
 type _ExpiryIsNumber = Assert<IsExact<X402PaymentRequirement["expiry"], number>>;
+// Chain ID must stay numeric so EIP-155 validation and network routing remain sound.
+type _ChainIdIsNumber = Assert<IsExact<X402PaymentRequirement["chainId"], number>>;
+// Requirement amount must stay a bigint to avoid precision loss on large settlements.
+type _RequirementAmountIsBigint = Assert<IsExact<X402PaymentRequirement["amount"], bigint>>;
 // Receipts must carry a bigint amount to avoid precision loss on large settlements.
 type _ReceiptAmountIsBigint = Assert<IsExact<X402Receipt["amount"], bigint>>;
+// Receipt timestamps must remain numeric so ordering and expiry checks stay sound.
+type _ReceiptTimestampIsNumber = Assert<IsExact<X402Receipt["timestamp"], number>>;
 // blockNumber is optional until the receipt is mined/settled.
 type _ReceiptBlockNumberOptional = Assert<IsExact<X402Receipt["blockNumber"], number | undefined>>;
+// Timeout must stay numeric so per-operation deadline math stays sound.
+type _TimeoutMsIsNumber = Assert<IsExact<AgentConfig["timeoutMs"], number>>;
+// Execution timestamps must remain numeric so audit ordering stays sound.
+type _ExecutionTimestampIsNumber = Assert<IsExact<ExecutionRecord["timestamp"], number>>;
