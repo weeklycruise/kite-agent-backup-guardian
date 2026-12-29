@@ -41,6 +41,24 @@
 
 ---
 
+## 🔐 Verification Flow
+
+The gateway validates payment receipts through a small, focused TypeScript helper (`isValidPaymentReceipt`) before any state anchor is produced:
+
+1. **Challenge** — the gateway responds with `402 Payment Required` and an `x402` challenge when no receipt is present.
+2. **Sign** — the client signs the challenge on Kite Chain and retries with the `X-Payment-Receipt` header.
+3. **Verify** — the helper checks the header is a non-empty, well-formed signature before the operation is executed.
+
+When the `X-Payment-Receipt` header is missing or malformed, the gateway rejects the request with a single, shared error message:
+
+```
+Missing or malformed X-Payment-Receipt header
+```
+
+This keeps error handling in one place so contributors can extend validation (expiry windows, replay protection) without duplicating messages across handlers.
+
+---
+
 ## 📦 Installation
 
 ```bash
