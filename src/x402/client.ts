@@ -54,6 +54,19 @@ export class X402PaymentHandler {
       }
     }
 
+    if (typeof result.payee !== "string" || result.payee.trim().length === 0) {
+      throw new Error("Invalid x402 challenge: missing payee");
+    }
+    if (typeof result.amount !== "bigint" || result.amount < 0n) {
+      throw new Error("Invalid x402 challenge: missing amount");
+    }
+    if (typeof result.tokenAddress !== "string" || result.tokenAddress.trim().length === 0) {
+      throw new Error("Invalid x402 challenge: missing token");
+    }
+    if (typeof result.nonce !== "string" || result.nonce.trim().length === 0) {
+      throw new Error("Invalid x402 challenge: missing nonce");
+    }
+
     return result as X402PaymentRequirement;
   }
 
@@ -93,7 +106,8 @@ export class X402PaymentHandler {
    * Verifies receipt authenticity on payee side
    */
   public verifyReceipt(receipt: X402Receipt, req: X402PaymentRequirement): boolean {
-    if (!receipt || !req) return false;
+    if (!receipt || typeof receipt !== "object" || !req || typeof req !== "object") return false;
+    if (typeof req.payee !== "string" || typeof receipt.payee !== "string") return false;
     if (!req.payee || !receipt.payee) return false;
     if (receipt.payee.toLowerCase() !== req.payee.toLowerCase()) return false;
     if (typeof receipt.amount !== "bigint" || typeof req.amount !== "bigint") return false;
