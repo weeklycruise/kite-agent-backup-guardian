@@ -72,6 +72,9 @@ function runTests() {
   // Supplying a valid receipt should promote the operation to VERIFIED.
   const verifiedOp = engine.processOperation({ action: "paid_execution" }, receipt);
   assert.strictEqual(verifiedOp.status, "VERIFIED");
+  assert.ok(verifiedOp.id.startsWith("op_"));
+  assert.notStrictEqual(verifiedOp.id, op.id);
+  assert.strictEqual(verifiedOp.receipt, receipt);
 
   // Stats should reflect both recorded operations, with exactly one verified.
   const stats = engine.getStats();
